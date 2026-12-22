@@ -5,19 +5,66 @@ void main() {
 }
 
 // Main application
-class MiniChatApp extends StatelessWidget {
+class MiniChatApp extends StatefulWidget {
   const MiniChatApp({super.key});
+
+  @override
+  State<MiniChatApp> createState() => _MiniChatAppState();
+}
+
+class _MiniChatAppState extends State<MiniChatApp> {
+  ThemeMode themeMode = ThemeMode.light;
+
+  void toggleTheme() {
+    setState(() {
+      themeMode = themeMode == ThemeMode.light
+          ? ThemeMode.dark
+          : ThemeMode.light;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Mini Chat',
+
+      // Light theme
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1976D2),
+          foregroundColor: Colors.white,
+        ),
         useMaterial3: true,
       ),
-      home: const ChatScreen(),
+
+      // Dark theme
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.dark,
+        ),
+        scaffoldBackgroundColor: const Color(0xFF121212),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1E1E1E),
+          foregroundColor: Colors.white,
+        ),
+        useMaterial3: true,
+      ),
+
+      themeMode: themeMode,
+
+      home: ChatScreen(
+        onThemeToggle: toggleTheme,
+        isDarkMode: themeMode == ThemeMode.dark,
+      ),
     );
   }
 }
@@ -41,7 +88,14 @@ class ChatMessage {
 
 // Main chat screen
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  final VoidCallback onThemeToggle;
+  final bool isDarkMode;
+
+  const ChatScreen({
+    super.key,
+    required this.onThemeToggle,
+    required this.isDarkMode,
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -51,7 +105,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController messageController =
       TextEditingController();
 
-  final ScrollController scrollController = ScrollController();
+  final ScrollController scrollController =
+      ScrollController();
 
   // Initial five messages
   final List<ChatMessage> messages = [
@@ -141,11 +196,24 @@ class _ChatScreenState extends State<ChatScreen> {
         title: const Text(
           'Mini Chat',
           style: TextStyle(
-            color: Colors.white,
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: Colors.blue,
+
+        // Theme toggle button
+        actions: [
+          IconButton(
+            onPressed: widget.onThemeToggle,
+            icon: Icon(
+              widget.isDarkMode
+                  ? Icons.light_mode
+                  : Icons.dark_mode,
+            ),
+            tooltip: widget.isDarkMode
+                ? 'Switch to Light Mode'
+                : 'Switch to Dark Mode',
+          ),
+        ],
       ),
 
       body: Column(
@@ -156,6 +224,7 @@ class _ChatScreenState extends State<ChatScreen> {
               messages: messages,
               scrollController: scrollController,
               onTranslate: translateMessage,
+              isDarkMode: widget.isDarkMode,
             ),
           ),
 
@@ -175,12 +244,14 @@ class MessageList extends StatelessWidget {
   final List<ChatMessage> messages;
   final ScrollController scrollController;
   final Function(ChatMessage) onTranslate;
+  final bool isDarkMode;
 
   const MessageList({
     super.key,
     required this.messages,
     required this.scrollController,
     required this.onTranslate,
+    required this.isDarkMode,
   });
 
   @override
@@ -193,6 +264,7 @@ class MessageList extends StatelessWidget {
         return ChatBubble(
           message: messages[index],
           onTranslate: () => onTranslate(messages[index]),
+          isDarkMode: isDarkMode,
         );
       },
     );
@@ -203,11 +275,13 @@ class MessageList extends StatelessWidget {
 class ChatBubble extends StatelessWidget {
   final ChatMessage message;
   final VoidCallback onTranslate;
+  final bool isDarkMode;
 
   const ChatBubble({
     super.key,
     required this.message,
     required this.onTranslate,
+    required this.isDarkMode,
   });
 
   @override
@@ -225,45 +299,73 @@ class ChatBubble extends StatelessWidget {
     return Align(
       alignment:
           isMe ? Alignment.centerRight : Alignment.centerLeft,
+
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.all(12),
+
         constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
+
         decoration: BoxDecoration(
-          color: isMe ? Colors.green.shade100 : Colors.white,
+          color: isMe
+              ? (isDarkMode
+                  ? const Color(0xFF174A83)
+                  : const Color(0xFFD7EAFE))
+              : (isDarkMode
+                  ? const Color(0xFF303030)
+                  : Colors.white),
+
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.black12),
+
+          border: Border.all(
+            color: isDarkMode
+                ? Colors.white10
+                : Colors.black12,
+          ),
         ),
+
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Sender name
             Text(
               message.sender,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Colors.blue,
+                color: isDarkMode
+                    ? Colors.lightBlueAccent
+                    : Colors.blue,
               ),
             ),
 
             const SizedBox(height: 5),
 
+            // Message text
             Text(
               displayText,
-              style: const TextStyle(fontSize: 16),
+              style: TextStyle(
+                fontSize: 16,
+                color: isDarkMode
+                    ? Colors.white
+                    : Colors.black87,
+              ),
             ),
 
             const SizedBox(height: 6),
 
+            // Time and translate button
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   formattedTime,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: Colors.grey,
+                    color: isDarkMode
+                        ? Colors.white60
+                        : Colors.grey,
                   ),
                 ),
 
@@ -272,7 +374,9 @@ class ChatBubble extends StatelessWidget {
                 TextButton(
                   onPressed: onTranslate,
                   child: Text(
-                    message.showTelugu ? 'English' : 'Translate',
+                    message.showTelugu
+                        ? 'English'
+                        : 'Translate',
                   ),
                 ),
               ],
@@ -297,25 +401,58 @@ class MessageInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    bool isDarkMode =
+        Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.all(10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+
+      decoration: BoxDecoration(
+        color: isDarkMode
+            ? const Color(0xFF1E1E1E)
+            : Colors.white,
+
         border: Border(
-          top: BorderSide(color: Colors.black12),
+          top: BorderSide(
+            color: isDarkMode
+                ? Colors.white12
+                : Colors.black12,
+          ),
         ),
       ),
+
       child: Row(
         children: [
           Expanded(
             child: TextField(
               controller: controller,
               onSubmitted: (_) => onSend(),
+
+              style: TextStyle(
+                color: isDarkMode
+                    ? Colors.white
+                    : Colors.black,
+              ),
+
               decoration: InputDecoration(
                 hintText: 'Type a message...',
+
+                hintStyle: TextStyle(
+                  color: isDarkMode
+                      ? Colors.white60
+                      : Colors.grey,
+                ),
+
+                filled: true,
+
+                fillColor: isDarkMode
+                    ? const Color(0xFF303030)
+                    : Colors.grey.shade100,
+
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(25),
                 ),
+
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 10,
